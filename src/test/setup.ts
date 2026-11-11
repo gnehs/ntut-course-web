@@ -23,3 +23,10 @@ Object.defineProperty(globalThis, 'sessionStorage', {
 	value: createStorage(),
 	configurable: true,
 });
+
+// jsdom has no layout engine, so it ships no ResizeObserver; every browser we target does.
+globalThis.ResizeObserver ??= class {
+	observe() {}
+	unobserve() {}
+	disconnect() {}
+};

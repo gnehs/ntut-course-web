@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseList } from './CourseList';
 import type { Course } from '../types/course';
+import { timetable } from '../lib/courseUtils';
 
 const mocks = vi.hoisted(() => ({
 	getCourses: vi.fn(),
@@ -49,7 +50,8 @@ function makeCourses(count: number, withTimetable = false): Course[] {
 		description: { zh: '', en: '' },
 		notes: '',
 		stage: '',
-		time: withTimetable ? { mon: ['1'] } : {},
+		// One slot each so no two overlap; overlapping courses would fold into a single block.
+		time: withTimetable ? { mon: [timetable[index]] } : {},
 		teacher: [],
 		class: [],
 		classroom: [],
