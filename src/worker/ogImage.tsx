@@ -1,6 +1,11 @@
 import { GoogleFont, ImageResponse } from '@cf-wasm/og/workerd';
 import type { Course, DepartmentGroup, WithdrawalResponse, WithdrawalStat } from '../types/course';
-import { WORKER_PREVIEW_CACHE_CONTROL } from './cache';
+import {
+	WORKER_PREVIEW_CACHE_CONTROL,
+	edgeCacheKey,
+	withEdgeCache,
+	type WaitUntilContext,
+} from './cache';
 import { parseOgImageRoute, type OgImageRoute } from './ogImageRoute';
 import { PROGRAM_KINDS, findProgram } from './programs';
 
@@ -37,29 +42,38 @@ type OgImageConfig = {
 
 type FetchJson = <T>(path: string) => Promise<T>;
 
-export async function handleOgImageRequest(request: Request, config: OgImageConfig) {
-	const route = parseOgImageRoute(new URL(request.url));
+export async function handleOgImageRequest(
+	request: Request,
+	config: OgImageConfig,
+	ctx: WaitUntilContext,
+) {
+	const url = new URL(request.url);
+	const route = parseOgImageRoute(url);
 	if (!route) return null;
 
-	const card = await resolveOgImageCard(route, createApiFetcher(config.apiBase)).catch(() => null);
-	if (!card) return null;
-	const cover = bookCover(card.college);
-	const background = await loadBackground(request, config.assets, cover.name).catch(() => null);
+	return withEdgeCache(edgeCacheKey(url), ctx, async () => {
+		const card = await resolveOgImageCard(route, createApiFetcher(config.apiBase)).catch(
+			() => null,
+		);
+		if (!card) return null;
+		const cover = bookCover(card.college);
+		const background = await loadBackground(request, config.assets, cover.name).catch(() => null);
 
-	return ImageResponse.async(<OgCard {...card} cover={cover} background={background} />, {
-		width: 1200,
-		height: 600,
-		emoji: 'fluent',
-		defaultFont: OG_IMAGE_DEFAULT_FONT,
-		fonts: [
-			OG_IMAGE_DEFAULT_FONT,
-			OG_IMAGE_DEFAULT_FONT_BOLD,
-			OG_IMAGE_FALLBACK_FONT,
-			OG_IMAGE_FALLBACK_FONT_BOLD,
-		],
-		headers: {
-			'Cache-Control': WORKER_PREVIEW_CACHE_CONTROL,
-		},
+		return ImageResponse.async(<OgCard {...card} cover={cover} background={background} />, {
+			width: 1200,
+			height: 600,
+			emoji: 'fluent',
+			defaultFont: OG_IMAGE_DEFAULT_FONT,
+			fonts: [
+				OG_IMAGE_DEFAULT_FONT,
+				OG_IMAGE_DEFAULT_FONT_BOLD,
+				OG_IMAGE_FALLBACK_FONT,
+				OG_IMAGE_FALLBACK_FONT_BOLD,
+			],
+			headers: {
+				'Cache-Control': WORKER_PREVIEW_CACHE_CONTROL,
+			},
+		});
 	});
 }
 

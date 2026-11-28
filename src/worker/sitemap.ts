@@ -1,6 +1,6 @@
 import type { Course, DepartmentGroup, WithdrawalResponse, YearSemData } from '../types/course';
 import { isCourseHidden, isTeacherHidden } from '../lib/contentVisibility';
-import { WORKER_SITEMAP_CACHE_CONTROL } from './cache';
+import { WORKER_SITEMAP_CACHE_CONTROL, withEdgeCache, type WaitUntilContext } from './cache';
 
 const DEFAULT_API_BASE = 'https://gnehs.github.io/ntut-course-crawler-node';
 const COURSE_DEPARTMENTS = ['main', '進修部', '研究所(日間部、進修部、週末碩士班)'];
@@ -34,10 +34,6 @@ export type SitemapConfig = {
 };
 
 type FetchJson = <T>(path: string) => Promise<T>;
-type WaitUntilContext = {
-	waitUntil(promise: Promise<unknown>): void;
-};
-type CloudflareCacheStorage = CacheStorage & { default: Cache };
 
 export function parseSitemapRoute(url: URL): SitemapRoute | null {
 	if (url.pathname === '/sitemap.xml') return { type: 'index' };
@@ -56,32 +52,29 @@ export async function handleSitemapRequest(
 	const route = parseSitemapRoute(new URL(request.url));
 	if (!route) return null;
 
-	const cacheKey = createCacheKey(request);
-	const defaultCache = getDefaultCache();
-	const cached = await defaultCache.match(cacheKey);
-	if (cached) return request.method === 'HEAD' ? withoutBody(cached) : cached;
-
-	try {
-		const xml = await generateSitemapXml(route, config);
-		const init: ResponseInit = {
-			headers: {
-				'Cache-Control': WORKER_SITEMAP_CACHE_CONTROL,
-				'Content-Type': 'application/xml; charset=UTF-8',
-			},
-		};
-		const cacheResponse = new Response(xml, init);
-		ctx.waitUntil(defaultCache.put(cacheKey, cacheResponse.clone()).catch(() => undefined));
-		return request.method === 'HEAD' ? new Response(null, init) : cacheResponse;
-	} catch (error) {
-		console.error('Failed to generate sitemap', error);
-		return new Response('Sitemap temporarily unavailable', {
-			status: 503,
-			headers: {
-				'Cache-Control': 'no-store',
-				'Content-Type': 'text/plain; charset=UTF-8',
-			},
-		});
-	}
+	const key = new URL(request.url);
+	key.search = '';
+	key.hash = '';
+	const response = await withEdgeCache(key, ctx, async () => {
+		try {
+			return new Response(await generateSitemapXml(route, config), {
+				headers: {
+					'Cache-Control': WORKER_SITEMAP_CACHE_CONTROL,
+					'Content-Type': 'application/xml; charset=UTF-8',
+				},
+			});
+		} catch (error) {
+			console.error('Failed to generate sitemap', error);
+			return new Response('Sitemap temporarily unavailable', {
+				status: 503,
+				headers: {
+					'Cache-Control': 'no-store',
+					'Content-Type': 'text/plain; charset=UTF-8',
+				},
+			});
+		}
+	});
+	return response && request.method === 'HEAD' ? withoutBody(response) : response;
 }
 
 export async function generateSitemapXml(
@@ -169,17 +162,6 @@ export function renderUrlSet(urls: string[]) {
 		.map((url) => `\t<url>\n\t\t<loc>${escapeXml(url)}</loc>\n\t</url>`)
 		.join('\n');
 	return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="${SITEMAP_NAMESPACE}">\n${entries}\n</urlset>\n`;
-}
-
-function createCacheKey(request: Request) {
-	const url = new URL(request.url);
-	url.search = '';
-	url.hash = '';
-	return new Request(url, { method: 'GET' });
-}
-
-function getDefaultCache() {
-	return (globalThis.caches as CloudflareCacheStorage).default;
 }
 
 function withoutBody(response: Response) {

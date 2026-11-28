@@ -5,7 +5,7 @@ import {
 	type PreviewMeta,
 } from './worker/preview';
 import { cache } from '@cf-wasm/og/workerd';
-import { WORKER_PREVIEW_CACHE_CONTROL } from './worker/cache';
+import { WORKER_PREVIEW_CACHE_CONTROL, edgeCacheKey, withEdgeCache } from './worker/cache';
 import { handleOgImageRequest } from './worker/ogImage';
 import { handleSitemapRequest } from './worker/sitemap';
 
@@ -60,20 +60,23 @@ export default {
 		);
 		if (sitemapResponse) return sitemapResponse;
 
-		const imageResponse = await handleOgImageRequest(request, {
-			apiBase: env.API_BASE,
-			assets: env.ASSETS,
-		});
+		const imageResponse = await handleOgImageRequest(
+			request,
+			{ apiBase: env.API_BASE, assets: env.ASSETS },
+			ctx,
+		);
 		if (imageResponse) return imageResponse;
 
 		const route = parsePreviewRoute(url);
 		if (!route) return env.ASSETS.fetch(request);
 
-		const meta = await resolvePreviewMeta(route, {
-			apiBase: env.API_BASE,
-			ogImageBase: env.OG_IMAGE_BASE,
-			origin: env.DOMAIN_NAME ? `https://${env.DOMAIN_NAME}` : url.origin,
-		}).catch(() => null);
+		const meta = await cachedPreviewMeta(url, ctx, () =>
+			resolvePreviewMeta(route, {
+				apiBase: env.API_BASE,
+				ogImageBase: env.OG_IMAGE_BASE,
+				origin: env.DOMAIN_NAME ? `https://${env.DOMAIN_NAME}` : url.origin,
+			}),
+		).catch(() => null);
 		if (!meta) return env.ASSETS.fetch(request);
 
 		const htmlRequest = new Request(new URL('/', url), request);
@@ -81,6 +84,24 @@ export default {
 		return rewritePreviewHtml(response, meta);
 	},
 };
+
+// Only the metadata is cached, not the page: the HTML shell links hashed assets
+// that a deploy replaces, so it is always read fresh and rewritten.
+async function cachedPreviewMeta(
+	url: URL,
+	ctx: ExecutionContext,
+	resolve: () => Promise<PreviewMeta | null>,
+): Promise<PreviewMeta | null> {
+	const key = edgeCacheKey(url);
+	key.pathname = `/__preview-meta${key.pathname}`;
+	const response = await withEdgeCache(key, ctx, async () => {
+		const meta = await resolve();
+		return meta
+			? Response.json(meta, { headers: { 'Cache-Control': WORKER_PREVIEW_CACHE_CONTROL } })
+			: null;
+	});
+	return response ? (response.json() as Promise<PreviewMeta>) : null;
+}
 
 export function rewritePreviewHtml(response: Response, meta: PreviewMeta) {
 	const rewritten = new HTMLRewriter()
