@@ -4,7 +4,6 @@ import {
 	resolvePreviewMeta,
 	type PreviewMeta,
 } from './worker/preview';
-import { cache } from '@cf-wasm/og/workerd';
 import { WORKER_PREVIEW_CACHE_CONTROL, edgeCacheKey, withEdgeCache } from './worker/cache';
 import { handleOgImageRequest } from './worker/ogImage';
 import { handleSitemapRequest } from './worker/sitemap';
@@ -48,7 +47,6 @@ export default {
 	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 		if (!['GET', 'HEAD'].includes(request.method)) return env.ASSETS.fetch(request);
 
-		cache.setExecutionContext(ctx);
 		const url = new URL(request.url);
 		const sitemapResponse = await handleSitemapRequest(
 			request,

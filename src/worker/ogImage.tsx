@@ -1,4 +1,5 @@
-import { GoogleFont, ImageResponse } from '@cf-wasm/og/workerd';
+import { googleFonts } from 'takumi-js/helpers';
+import { render } from 'takumi-js';
 import type { Course, DepartmentGroup, TeacherSummary } from '../types/course';
 import {
 	WORKER_PREVIEW_CACHE_CONTROL,
@@ -11,11 +12,22 @@ import { PROGRAM_KINDS, findProgram } from './programs';
 import { findTeacher } from './teachers';
 
 const DEFAULT_API_BASE = 'https://gnehs.github.io/ntut-course-crawler-node';
-const OG_IMAGE_DEFAULT_FONT = new GoogleFont('Inter Tight', { weight: 400 });
-const OG_IMAGE_DEFAULT_FONT_BOLD = new GoogleFont('Inter Tight', { weight: 700 });
-const OG_IMAGE_FALLBACK_FONT = new GoogleFont('Noto Sans TC', { weight: 400 });
-const OG_IMAGE_FALLBACK_FONT_BOLD = new GoogleFont('Noto Sans TC', { weight: 700 });
 const OG_IMAGE_FONT_FAMILY = "'Inter Tight', 'Noto Sans TC'";
+// Google serves Noto Sans TC as unicode-range slices; a render downloads only the
+// slices its text uses and the isolate keeps them for later renders.
+let ogImageFonts: ReturnType<typeof googleFonts> | undefined;
+function loadOgImageFonts() {
+	ogImageFonts ??= googleFonts({
+		families: [
+			{ name: 'Inter Tight', weight: [400, 700] },
+			{ name: 'Noto Sans TC', weight: [400, 700] },
+		],
+	}).catch((error) => {
+		ogImageFonts = undefined;
+		throw error;
+	});
+	return ogImageFonts;
+}
 
 const courseStandardList: Record<string, string> = {
 	'○': '部訂共同必修',
@@ -60,19 +72,16 @@ export async function handleOgImageRequest(
 		const cover = bookCover(card.college);
 		const background = await loadBackground(request, config.assets, cover.name).catch(() => null);
 
-		return ImageResponse.async(<OgCard {...card} cover={cover} background={background} />, {
+		const png = await render(<OgCard {...card} cover={cover} background={background} />, {
 			width: 1200,
 			height: 600,
 			emoji: 'fluent',
-			defaultFont: OG_IMAGE_DEFAULT_FONT,
-			fonts: [
-				OG_IMAGE_DEFAULT_FONT,
-				OG_IMAGE_DEFAULT_FONT_BOLD,
-				OG_IMAGE_FALLBACK_FONT,
-				OG_IMAGE_FALLBACK_FONT_BOLD,
-			],
+			fonts: await loadOgImageFonts(),
+		});
+		return new Response(png, {
 			headers: {
 				'Cache-Control': WORKER_PREVIEW_CACHE_CONTROL,
+				'Content-Type': 'image/png',
 			},
 		});
 	});
@@ -298,6 +307,7 @@ function OgCard({
 				style={{
 					display: 'flex',
 					flexDirection: 'column',
+					position: 'relative',
 					width: 640,
 					height: '100%',
 					padding: '48px 0 48px 64px',
@@ -361,7 +371,12 @@ function OgCard({
 }
 
 function Header() {
-	return <div style={{ display: 'flex', fontSize: 24, fontWeight: 700 }}>🍤 北科課程好朋友</div>;
+	return (
+		<div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 24, fontWeight: 700 }}>
+			<span>🍤</span>
+			<span>北科課程好朋友</span>
+		</div>
+	);
 }
 
 function Detail({ title, value, accent }: { title: string; value?: string; accent: string }) {

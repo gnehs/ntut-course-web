@@ -12,7 +12,6 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@cf-wasm/og": "^0.3.8",
 		"@tabler/icons-react": "^3.50.0",
 		"@tailwindcss/vite": "^4.3.0",
 		"@tanstack/react-router": "^1.170.11",
@@ -27,6 +26,7 @@
 		"sonner": "^2.0.7",
 		"tailwind-merge": "^3.6.0",
 		"tailwindcss": "^4.3.0",
+		"takumi-js": "^2.22.1",
 		"vaul": "1.1.2",
 		"wrangler": "^4.97.0"
 	},
