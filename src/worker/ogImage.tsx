@@ -1,6 +1,6 @@
 import { googleFonts } from 'takumi-js/helpers';
 import { render } from 'takumi-js';
-import type { Course, DepartmentGroup, TeacherSummary } from '../types/course';
+import type { Course, DepartmentGroup, TeacherDetail } from '../types/course';
 import {
 	WORKER_PREVIEW_CACHE_CONTROL,
 	edgeCacheKey,
@@ -9,7 +9,7 @@ import {
 } from './cache';
 import { parseOgImageRoute, type OgImageRoute } from './ogImageRoute';
 import { PROGRAM_KINDS, findProgram } from './programs';
-import { findTeacher } from './teachers';
+import { fetchTeacher } from './teachers';
 
 const DEFAULT_API_BASE = 'https://gnehs.github.io/ntut-course-crawler-node';
 const OG_IMAGE_FONT_FAMILY = "'Inter Tight', 'Noto Sans TC'";
@@ -144,8 +144,7 @@ export async function resolveOgImageCard(
 			: null;
 	}
 
-	const teacher = await findTeacher(route.name, fetchJson);
-	return teacher ? teacherCard(teacher) : null;
+	return teacherCard(await fetchTeacher(route.name, fetchJson));
 }
 
 function formatPeriod(year: string, sem: string) {
@@ -167,13 +166,13 @@ function courseCard(year: string, sem: string, course: Course): OgCardProps {
 	};
 }
 
-function teacherCard(teacher: TeacherSummary): OgCardProps {
+function teacherCard(teacher: TeacherDetail): OgCardProps {
 	return {
 		eyebrow: '教師',
 		title: teacher.name,
-		subtitle: `${teacher.courseCount} 堂課程`,
+		subtitle: `${teacher.course.length} 堂課程`,
 		details: [
-			{ title: '退選率', value: teacher.rate_percent ? `${Number(teacher.rate_percent)}%` : '' },
+			{ title: '退選率', value: teacher.rates.all ? `${Number(teacher.rates.all)}%` : '' },
 			{ title: '退選', value: teacher.withdraw ? `${teacher.withdraw} 人` : '' },
 			{ title: '選課', value: teacher.people ? `${teacher.people} 人` : '' },
 		],

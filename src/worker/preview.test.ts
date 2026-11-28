@@ -7,7 +7,7 @@ import {
 	previewTags,
 	resolvePreviewMeta,
 } from './preview';
-import type { Course, DepartmentClass, TeacherSummary } from '../types/course';
+import type { Course, DepartmentClass, TeacherDetail } from '../types/course';
 
 const config = {
 	origin: 'https://ntut-course.gnehs.net',
@@ -97,13 +97,12 @@ describe('preview metadata', () => {
 	});
 
 	it('creates teacher metadata and full preview tags', () => {
-		const teacher: TeacherSummary = {
+		const teacher: TeacherDetail = {
 			name: '王小明',
 			withdraw: 1,
 			people: 10,
-			rate_percent: '10.00',
-			courseCount: 1,
-			courseNames: ['資料結構'],
+			rates: { all: '10.00', recent5Years: null, recent3Years: null },
+			course: [{ id: '1', year: '115', sem: '1', department: 'main', name: { zh: '資料結構' } }],
 		};
 		const meta = createTeacherPreview(teacher, { type: 'teacher', id: '王小明' }, config);
 		const tags = previewTags(meta);

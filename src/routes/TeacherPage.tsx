@@ -6,10 +6,10 @@ import { useEffect, useState } from 'react';
 import { Alert } from '../components/ui-kit/Alert';
 import { Button } from '../components/ui-kit/Button';
 import { Skeleton } from '../components/ui/skeleton';
-import { fetchWithdrawal, fetchWithdrawalRate } from '../lib/courseApi';
+import { fetchTeacher } from '../lib/courseApi';
 import { isTeacherHidden } from '../lib/contentVisibility';
 import { usePageTitle } from '../lib/pageTitle';
-import type { TeacherWithdrawalCourse, WithdrawalRateMap, WithdrawalStat } from '../types/course';
+import type { TeacherDetail, TeacherWithdrawalCourse } from '../types/course';
 
 const STATS_CLASS =
 	'rounded-surface shadow-rest grid grid-cols-3 gap-px overflow-hidden bg-[rgba(var(--vs-text),0.08)] lg:grid-cols-6';
@@ -127,31 +127,17 @@ function TeacherSkeleton({
 export function TeacherPage() {
 	const { id } = useParams({ from: '/teacher/$id' });
 	const [department, setDepartment] = useState(localStorage.getItem('data-department') || 'main');
-	const [teacher, setTeacher] = useState<WithdrawalStat | false | null>(null);
-	const [rates, setRates] = useState<{
-		all: WithdrawalRateMap;
-		r3: WithdrawalRateMap;
-		r5: WithdrawalRateMap;
-	} | null>(null);
+	const [teacher, setTeacher] = useState<TeacherDetail | false | null>(null);
 	const [error, setError] = useState<unknown>(null);
 	usePageTitle(id);
 	useEffect(() => {
 		let cancelled = false;
-		Promise.all([
-			fetchWithdrawalRate(''),
-			fetchWithdrawalRate('-recent-3-years'),
-			fetchWithdrawalRate('-recent-5-years'),
-			fetchWithdrawal(''),
-		])
-			.then(([all, r3, r5, data]) => {
+		setTeacher(null);
+		fetchTeacher(id)
+			.then((data) => {
 				if (cancelled) return;
-				if (!all[id]) {
-					setError('找不到教師');
-					setTeacher(false);
-					return;
-				}
-				setTeacher(data.data?.find((item) => item.name === id) || false);
-				setRates({ all, r3, r5 });
+				if (!data) setError('找不到教師');
+				setTeacher(data || false);
 			})
 			.catch((e) => {
 				if (!cancelled) {
@@ -172,13 +158,13 @@ export function TeacherPage() {
 		return null;
 	}
 	if (teacher === false) return <Alert danger>{String(error || '找不到教師')}</Alert>;
-	if (!teacher || !rates)
+	if (!teacher)
 		return <TeacherSkeleton id={id} department={department} onSelect={selectDepartment} />;
-	const courses = (teacher.course || []).filter((item) => item.department === department);
+	const courses = teacher.course.filter((item) => item.department === department);
 	const stats = [
-		{ name: '近三年退選率', value: rates.r3[id] ?? '無資料' },
-		{ name: '近五年退選率', value: rates.r5[id] ?? '無資料' },
-		{ name: '全期間退選率', value: rates.all[id] },
+		{ name: '近三年退選率', value: teacher.rates.recent3Years },
+		{ name: '近五年退選率', value: teacher.rates.recent5Years },
+		{ name: '全期間退選率', value: teacher.rates.all },
 	];
 	return (
 		<div className='space-y-4'>
@@ -187,8 +173,11 @@ export function TeacherPage() {
 				{[
 					{ name: '退選人數', value: teacher.withdraw },
 					{ name: '選課人數', value: teacher.people },
-					{ name: '課程數', value: teacher.course?.length || 0 },
-					...stats.map((item) => ({ name: item.name, value: `${item.value}%` })),
+					{ name: '課程數', value: teacher.course.length },
+					...stats.map((item) => ({
+						name: item.name,
+						value: item.value === null ? '無資料' : `${item.value}%`,
+					})),
 				].map((item) => (
 					<div key={item.name} className={STAT_CELL_CLASS}>
 						<dt className={STAT_LABEL_CLASS}>{item.name}</dt>

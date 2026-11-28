@@ -1,6 +1,7 @@
 import { API_BASE } from './courseUtils';
 import { findGeneralProgramDocs, findMicroProgramDocs } from './programDocs';
 import { getStore, setStore } from './storage';
+import { teacherFilePath } from './teacherFile';
 import type { StandardDepartmentEntry } from './studentPrefix';
 import type {
 	CalendarEvent,
@@ -14,8 +15,9 @@ import type {
 	ProgramDocs,
 	StandardYearData,
 	SyllabusItem,
+	TeacherDetail,
 	WithdrawalRateMap,
-	WithdrawalResponse,
+	WithdrawalSummary,
 	YearSemData,
 } from '../types/course';
 
@@ -108,9 +110,17 @@ export function fetchWithdrawalRate(period = ''): Promise<WithdrawalRateMap> {
 	return fetchCached(`withdrawalRate${period}`, `analytics/withdrawal-rate${period}.json`, 30);
 }
 
-export function fetchWithdrawal(period = ''): Promise<WithdrawalResponse> {
-	const url = `${API_BASE}/analytics/withdrawal${period}.json`;
-	return shared(url, () => fetchJson<WithdrawalResponse>(url));
+export function fetchWithdrawalSummary(period = ''): Promise<WithdrawalSummary> {
+	const url = `${API_BASE}/analytics/withdrawal-summary${period}.json`;
+	return shared(url, () => fetchJson<WithdrawalSummary>(url));
+}
+
+/** Resolves to null when the teacher has no file, which means they taught no counted course. */
+export async function fetchTeacher(name: string): Promise<TeacherDetail | null> {
+	const response = await fetch(`${API_BASE}${teacherFilePath(name)}`);
+	if (response.status === 404) return null;
+	if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+	return response.json();
 }
 
 export function fetchCalendar(): Promise<CalendarEvent[]> {

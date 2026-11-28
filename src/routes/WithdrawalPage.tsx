@@ -6,7 +6,7 @@ import { Card } from '../components/ui-kit/Card';
 import { CardTitle } from '../components/ui-kit/CardTitle';
 import { Input } from '../components/ui-kit/Input';
 import { Select, SelectOption } from '../components/ui-kit/Select';
-import { fetchWithdrawal } from '../lib/courseApi';
+import { fetchWithdrawalSummary } from '../lib/courseApi';
 import { errorMessage } from '../lib/error';
 import { cn } from '../lib/utils';
 import { Skeleton } from '../components/ui/skeleton';
@@ -18,7 +18,7 @@ import {
 	numberValue,
 	type WithdrawalRateDistribution,
 } from '../lib/withdrawalStats';
-import type { WithdrawalResponse, WithdrawalStat } from '../types/course';
+import type { TeacherSummary, WithdrawalSummary } from '../types/course';
 
 type SortMode = 'rate-desc' | 'rate-asc' | 'withdraw-desc' | 'people-desc' | 'name-asc';
 type GroupMode = 'risk' | 'none';
@@ -39,8 +39,8 @@ export function WithdrawalPage() {
 	const [keyword, setKeyword] = useState('');
 	const [sortBy, setSortBy] = useState<SortMode>('rate-desc');
 	const [groupBy, setGroupBy] = useState<GroupMode>('risk');
-	const [data, setData] = useState<WithdrawalStat[] | null>(null);
-	const [stat, setStat] = useState<WithdrawalResponse['stat'] | null>(null);
+	const [data, setData] = useState<TeacherSummary[] | null>(null);
+	const [stat, setStat] = useState<WithdrawalSummary['stat'] | null>(null);
 	const [error, setError] = useState<unknown>(null);
 	const [version, setVersion] = useState(0);
 	const batchSize = useWithdrawalBatchSize();
@@ -52,11 +52,11 @@ export function WithdrawalPage() {
 		setData(null);
 		setStat(null);
 		setError(null);
-		fetchWithdrawal(suffix)
+		fetchWithdrawalSummary(suffix)
 			.then((value) => {
 				if (!cancelled) {
-					setData(value.data || []);
-					setStat(value.stat || []);
+					setData(value.data);
+					setStat(value.stat);
 				}
 			})
 			.catch((reason) => {
@@ -123,7 +123,7 @@ export function WithdrawalPage() {
 							setKeyword(event.target.value);
 							resetVisibleRows();
 						}}
-						placeholder='輸入教師、課程名稱'
+						placeholder='輸入教師、課程名稱或課號'
 						className='min-h-11 md:min-h-9'
 					/>
 				</label>
@@ -190,19 +190,12 @@ export function WithdrawalPage() {
 				<>
 					{stat ? (
 						<div className={STAT_GRID_CLASS}>
-							{Array.isArray(stat)
-								? stat.map((item, index) => (
-										<Card key={`${item.title}-${index}`}>
-											<StatValue title={item.title} value={item.value} />
-											<p>{item.title}</p>
-										</Card>
-									))
-								: Object.entries(stat).map(([key, value]) => (
-										<Card key={key}>
-											<CardTitle>{value}</CardTitle>
-											<p>{key}</p>
-										</Card>
-									))}
+							{stat.map((item, index) => (
+								<Card key={`${item.title}-${index}`}>
+									<StatValue title={item.title} value={item.value} />
+									<p>{item.title}</p>
+								</Card>
+							))}
 						</div>
 					) : null}
 					<div className={SUMMARY_ROW_CLASS}>
@@ -384,17 +377,13 @@ function WithdrawalTeacherCard({
 	maxRate,
 	level,
 }: {
-	item: WithdrawalStat;
+	item: TeacherSummary;
 	/** Highest rate in the card's group; the bar is linear against it. */
 	maxRate: number;
 	level: keyof typeof RATE_BAR_COLORS;
 }) {
 	const rate = rateValue(item);
-	const courseSummary = (item.course || [])
-		.map((course) => course.name?.zh)
-		.filter(Boolean)
-		.slice(0, 2)
-		.join('、');
+	const courseSummary = item.courseNames.slice(0, 2).join('、');
 
 	return (
 		<Card to={`/teacher/${item.name}`} className='padding hoverable'>
@@ -421,24 +410,12 @@ function WithdrawalTeacherCard({
 	);
 }
 
-function matchesKeyword(item: WithdrawalStat, keyword: string) {
-	const haystack = [
-		item.name,
-		...(item.course || []).flatMap((course) => [
-			course.id,
-			course.name?.zh,
-			course.name?.en,
-			course.year,
-			course.sem,
-		]),
-	]
-		.filter(Boolean)
-		.join(' ')
-		.toLowerCase();
+function matchesKeyword(item: TeacherSummary, keyword: string) {
+	const haystack = [item.name, ...item.courseNames, ...item.courseIds].join(' ').toLowerCase();
 	return haystack.includes(keyword);
 }
 
-function compareWithdrawalRows(a: WithdrawalStat, b: WithdrawalStat, sortBy: SortMode) {
+function compareWithdrawalRows(a: TeacherSummary, b: TeacherSummary, sortBy: SortMode) {
 	if (sortBy === 'rate-asc') return rateValue(a) - rateValue(b) || a.name.localeCompare(b.name);
 	if (sortBy === 'withdraw-desc')
 		return numberValue(b.withdraw) - numberValue(a.withdraw) || rateValue(b) - rateValue(a);
@@ -449,7 +426,7 @@ function compareWithdrawalRows(a: WithdrawalStat, b: WithdrawalStat, sortBy: Sor
 }
 
 function groupWithdrawalRows(
-	rows: WithdrawalStat[],
+	rows: TeacherSummary[],
 	distribution: WithdrawalRateDistribution | null,
 ) {
 	const highRows = rows.filter(
@@ -480,8 +457,8 @@ function groupWithdrawalRows(
 	];
 }
 
-function rateValue(item: WithdrawalStat) {
-	return numberValue(item.rate_percent ?? item.rate);
+function rateValue(item: TeacherSummary) {
+	return numberValue(item.rate_percent);
 }
 
 const QUANTILE_LABELS = ['第 25 百分位', '中位數', '第 75 百分位'];

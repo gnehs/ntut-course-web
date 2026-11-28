@@ -170,7 +170,7 @@ describe('sitemap XML', () => {
 		const hiddenTeacher = '朴維鎮';
 		const fetchJson = async <T>(path: string): Promise<T> => {
 			if (path === '/analytics/withdrawal-summary.json') {
-				return [{ name: hiddenTeacher }, { name: '測試教師' }] as T;
+				return { stat: [], data: [{ name: hiddenTeacher }, { name: '測試教師' }] } as T;
 			}
 			if (path.endsWith('/main.json')) {
 				return [
@@ -200,9 +200,11 @@ describe('sitemap XML', () => {
 			rate_percent: '0.00',
 			courseCount: 0,
 			courseNames: [],
+			courseIds: [],
 		};
 		const fetchJson = async <T>(path: string): Promise<T> => {
-			if (path === '/analytics/withdrawal-summary.json') return [teacher, teacher] as T;
+			if (path === '/analytics/withdrawal-summary.json')
+				return { stat: [], data: [teacher, teacher] } as T;
 			throw new Error(`Unexpected path: ${path}`);
 		};
 		const teacherXml = await generateSitemapXml({ type: 'teachers' }, config, fetchJson);

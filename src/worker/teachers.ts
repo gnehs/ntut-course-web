@@ -1,11 +1,12 @@
-import type { TeacherSummary } from '../types/course';
+import { teacherFilePath } from '../lib/teacherFile';
+import type { TeacherDetail, WithdrawalSummary } from '../types/course';
 
 type FetchJson = <T>(path: string) => Promise<T>;
 
-export function fetchTeacherSummaries(fetchJson: FetchJson) {
-	return fetchJson<TeacherSummary[]>('/analytics/withdrawal-summary.json');
+export async function fetchTeacherSummaries(fetchJson: FetchJson) {
+	return (await fetchJson<WithdrawalSummary>('/analytics/withdrawal-summary.json')).data;
 }
 
-export async function findTeacher(name: string, fetchJson: FetchJson) {
-	return (await fetchTeacherSummaries(fetchJson)).find((item) => item.name === name) ?? null;
+export function fetchTeacher(name: string, fetchJson: FetchJson) {
+	return fetchJson<TeacherDetail>(teacherFilePath(name));
 }

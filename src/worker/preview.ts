@@ -1,5 +1,5 @@
-import type { Course, DepartmentClass, DepartmentGroup, TeacherSummary } from '../types/course';
-import { findTeacher } from './teachers';
+import type { Course, DepartmentClass, DepartmentGroup, TeacherDetail } from '../types/course';
+import { fetchTeacher } from './teachers';
 import {
 	PROGRAM_KINDS,
 	findProgram,
@@ -130,13 +130,16 @@ export function createClassPreview(
 }
 
 export function createTeacherPreview(
-	teacher: TeacherSummary,
+	teacher: TeacherDetail,
 	route: Extract<PreviewRoute, { type: 'teacher' }>,
 	config: PreviewConfig,
 ): PreviewMeta {
+	const courseNames = unique(
+		teacher.course.map((course) => course.name?.zh).filter((name): name is string => Boolean(name)),
+	);
 	return {
 		title: teacher.name,
-		description: `在北科好朋友上查看教師「${teacher.name}」的資訊，包含${teacher.courseNames.slice(0, 3).join('、')}等課程與選課人數等相關資訊`,
+		description: `在北科好朋友上查看教師「${teacher.name}」的資訊，包含${courseNames.slice(0, 3).join('、')}等課程與選課人數等相關資訊`,
 		image: imageUrl(config, `/teacher/${encodeURIComponent(route.id)}/og.png`).toString(),
 		url: canonicalUrl(config, `/teacher/${encodeURIComponent(route.id)}`),
 	};
@@ -209,8 +212,7 @@ async function resolveTeacherPreview(
 	config: PreviewConfig,
 	fetchJson: FetchJson,
 ) {
-	const teacher = await findTeacher(route.id, fetchJson);
-	return teacher ? createTeacherPreview(teacher, route, config) : null;
+	return createTeacherPreview(await fetchTeacher(route.id, fetchJson), route, config);
 }
 
 function createApiFetcher(apiBase = DEFAULT_API_BASE): FetchJson {

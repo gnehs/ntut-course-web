@@ -108,18 +108,7 @@ export type YearSemData = Record<string, number[]>;
 
 export type WithdrawalRateMap = Record<string, string | number>;
 
-export type WithdrawalStat = {
-	name: string;
-	title?: string;
-	value?: string | number;
-	rate?: number;
-	rate_percent?: string | number;
-	withdraw?: string | number;
-	people?: string | number;
-	course?: TeacherWithdrawalCourse[];
-};
-
-/** One teacher in `analytics/withdrawal-summary.json`, the slim form of `WithdrawalStat`. */
+/** One teacher in `analytics/withdrawal-summary{period}.json`. */
 export type TeacherSummary = {
 	name: string;
 	withdraw: number;
@@ -127,6 +116,21 @@ export type TeacherSummary = {
 	rate_percent: string;
 	courseCount: number;
 	courseNames: string[];
+	courseIds: string[];
+};
+
+export type WithdrawalSummary = {
+	stat: { title: string; value: string }[];
+	data: TeacherSummary[];
+};
+
+/** `analytics/teacher/{name}.json`: one teacher's courses and the rate over each period. */
+export type TeacherDetail = {
+	name: string;
+	withdraw: number;
+	people: number;
+	rates: { all: string; recent5Years: string | null; recent3Years: string | null };
+	course: TeacherWithdrawalCourse[];
 };
 
 export type TeacherWithdrawalCourse = {
@@ -138,11 +142,6 @@ export type TeacherWithdrawalCourse = {
 	name?: CourseName;
 	peopleWithdraw?: string | number;
 	people?: string | number;
-};
-
-export type WithdrawalResponse = {
-	data?: WithdrawalStat[];
-	stat?: WithdrawalStat[] | Record<string, string | number>;
 };
 
 /** A day off, as `YYYY-MM-DD`. */
