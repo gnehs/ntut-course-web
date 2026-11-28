@@ -7,7 +7,7 @@ import {
 	previewTags,
 	resolvePreviewMeta,
 } from './preview';
-import type { Course, DepartmentClass, WithdrawalStat } from '../types/course';
+import type { Course, DepartmentClass, TeacherSummary } from '../types/course';
 
 const config = {
 	origin: 'https://ntut-course.gnehs.net',
@@ -97,9 +97,13 @@ describe('preview metadata', () => {
 	});
 
 	it('creates teacher metadata and full preview tags', () => {
-		const teacher: WithdrawalStat = {
+		const teacher: TeacherSummary = {
 			name: '王小明',
-			course: [{ id: '1', year: '115', sem: '1', department: 'main', name: { zh: '資料結構' } }],
+			withdraw: 1,
+			people: 10,
+			rate_percent: '10.00',
+			courseCount: 1,
+			courseNames: ['資料結構'],
 		};
 		const meta = createTeacherPreview(teacher, { type: 'teacher', id: '王小明' }, config);
 		const tags = previewTags(meta);
@@ -131,7 +135,7 @@ describe('preview metadata', () => {
 				{ id: '620', name: '教育學程', link: '', courses: ['1', '2'], description: '師資培育' },
 			],
 		};
-		const fetchJson = async <T,>(path: string) => datasets[path] as T;
+		const fetchJson = async <T>(path: string) => datasets[path] as T;
 
 		const mprogramRoute = parsePreviewRoute(new URL('https://example.com/mprogram/115/1/AV2'));
 		expect(await resolvePreviewMeta(mprogramRoute!, config, fetchJson)).toEqual({
@@ -158,10 +162,12 @@ describe('preview metadata', () => {
 			'/mprogram-docs.json': { programs: [{ id: 'AZ9', intro: '培養電動車與自駕車產業人才。' }] },
 			'/115/1/programs.json': [{ id: 'AI0', name: '工業 4.0 電資學程', link: '', courses: [] }],
 			'/program-docs.json': {
-				programs: [{ name: '工業4.0_電資學程', code: null, intro: '整合電資領域的工業 4.0 課程。' }],
+				programs: [
+					{ name: '工業4.0_電資學程', code: null, intro: '整合電資領域的工業 4.0 課程。' },
+				],
 			},
 		};
-		const fetchJson = async <T,>(path: string) => datasets[path] as T;
+		const fetchJson = async <T>(path: string) => datasets[path] as T;
 
 		const mprogramRoute = parsePreviewRoute(new URL('https://example.com/mprogram/115/1/AZ9'));
 		expect(await resolvePreviewMeta(mprogramRoute!, config, fetchJson)).toMatchObject({
@@ -174,7 +180,7 @@ describe('preview metadata', () => {
 	});
 
 	it('keeps the fallback description when the documents dataset fails', async () => {
-		const fetchJson = async <T,>(path: string) => {
+		const fetchJson = async <T>(path: string) => {
 			if (path === '/mprogram-docs.json') throw new Error('503 Service Unavailable');
 			return [{ id: 'AV2', name: '面板微學程', courses: ['1'] }] as T;
 		};

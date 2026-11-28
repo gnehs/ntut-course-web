@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateSitemapXml, parseSitemapRoute, renderSitemapIndex, renderUrlSet } from './sitemap';
-import type { Course, DepartmentGroup, WithdrawalResponse, YearSemData } from '../types/course';
+import type { Course, DepartmentGroup, TeacherSummary, YearSemData } from '../types/course';
 
 const config = { origin: 'https://ntut-course.gnehs.net' };
 
@@ -169,8 +169,8 @@ describe('sitemap XML', () => {
 	it('excludes requested takedowns from teacher and course sitemaps', async () => {
 		const hiddenTeacher = '朴維鎮';
 		const fetchJson = async <T>(path: string): Promise<T> => {
-			if (path === '/analytics/withdrawal.json') {
-				return { data: [{ name: hiddenTeacher }, { name: '測試教師' }] } as T;
+			if (path === '/analytics/withdrawal-summary.json') {
+				return [{ name: hiddenTeacher }, { name: '測試教師' }] as T;
 			}
 			if (path.endsWith('/main.json')) {
 				return [
@@ -193,14 +193,16 @@ describe('sitemap XML', () => {
 	});
 
 	it('creates teacher and static sitemaps', async () => {
-		const withdrawal: WithdrawalResponse = {
-			data: [
-				{ name: '王小明', course: [] },
-				{ name: '王小明', course: [] },
-			],
+		const teacher: TeacherSummary = {
+			name: '王小明',
+			withdraw: 0,
+			people: 1,
+			rate_percent: '0.00',
+			courseCount: 0,
+			courseNames: [],
 		};
 		const fetchJson = async <T>(path: string): Promise<T> => {
-			if (path === '/analytics/withdrawal.json') return withdrawal as T;
+			if (path === '/analytics/withdrawal-summary.json') return [teacher, teacher] as T;
 			throw new Error(`Unexpected path: ${path}`);
 		};
 		const teacherXml = await generateSitemapXml({ type: 'teachers' }, config, fetchJson);

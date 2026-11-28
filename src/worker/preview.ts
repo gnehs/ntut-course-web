@@ -1,11 +1,12 @@
-import type {
-	Course,
-	DepartmentClass,
-	DepartmentGroup,
-	WithdrawalResponse,
-	WithdrawalStat,
-} from '../types/course';
-import { PROGRAM_KINDS, findProgram, isProgramKind, type ProgramKind, type ProgramSummary } from './programs';
+import type { Course, DepartmentClass, DepartmentGroup, TeacherSummary } from '../types/course';
+import { findTeacher } from './teachers';
+import {
+	PROGRAM_KINDS,
+	findProgram,
+	isProgramKind,
+	type ProgramKind,
+	type ProgramSummary,
+} from './programs';
 
 const DEFAULT_API_BASE = 'https://gnehs.github.io/ntut-course-crawler-node';
 const COURSE_DIGITS = ['𝟬', '𝟭', '𝟮', '𝟯', '𝟰', '𝟱', '𝟲', '𝟳', '𝟴', '𝟵'];
@@ -129,18 +130,13 @@ export function createClassPreview(
 }
 
 export function createTeacherPreview(
-	teacher: WithdrawalStat,
+	teacher: TeacherSummary,
 	route: Extract<PreviewRoute, { type: 'teacher' }>,
 	config: PreviewConfig,
 ): PreviewMeta {
-	const courseNames = unique(
-		(teacher.course || [])
-			.map((course) => course.name?.zh)
-			.filter((name): name is string => Boolean(name)),
-	);
 	return {
 		title: teacher.name,
-		description: `在北科好朋友上查看教師「${teacher.name}」的資訊，包含${courseNames.slice(0, 3).join('、')}等課程與選課人數等相關資訊`,
+		description: `在北科好朋友上查看教師「${teacher.name}」的資訊，包含${teacher.courseNames.slice(0, 3).join('、')}等課程與選課人數等相關資訊`,
 		image: imageUrl(config, `/teacher/${encodeURIComponent(route.id)}/og.png`).toString(),
 		url: canonicalUrl(config, `/teacher/${encodeURIComponent(route.id)}`),
 	};
@@ -213,8 +209,7 @@ async function resolveTeacherPreview(
 	config: PreviewConfig,
 	fetchJson: FetchJson,
 ) {
-	const withdrawal = await fetchJson<WithdrawalResponse>('/analytics/withdrawal.json');
-	const teacher = withdrawal.data?.find((item) => item.name === route.id);
+	const teacher = await findTeacher(route.id, fetchJson);
 	return teacher ? createTeacherPreview(teacher, route, config) : null;
 }
 

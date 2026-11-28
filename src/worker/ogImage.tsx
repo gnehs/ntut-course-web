@@ -1,5 +1,5 @@
 import { GoogleFont, ImageResponse } from '@cf-wasm/og/workerd';
-import type { Course, DepartmentGroup, WithdrawalResponse, WithdrawalStat } from '../types/course';
+import type { Course, DepartmentGroup, TeacherSummary } from '../types/course';
 import {
 	WORKER_PREVIEW_CACHE_CONTROL,
 	edgeCacheKey,
@@ -8,6 +8,7 @@ import {
 } from './cache';
 import { parseOgImageRoute, type OgImageRoute } from './ogImageRoute';
 import { PROGRAM_KINDS, findProgram } from './programs';
+import { findTeacher } from './teachers';
 
 const DEFAULT_API_BASE = 'https://gnehs.github.io/ntut-course-crawler-node';
 const OG_IMAGE_DEFAULT_FONT = new GoogleFont('Inter Tight', { weight: 400 });
@@ -134,8 +135,7 @@ export async function resolveOgImageCard(
 			: null;
 	}
 
-	const withdrawal = await fetchJson<WithdrawalResponse>('/analytics/withdrawal.json');
-	const teacher = withdrawal.data?.find((item) => item.name === route.name);
+	const teacher = await findTeacher(route.name, fetchJson);
 	return teacher ? teacherCard(teacher) : null;
 }
 
@@ -158,11 +158,11 @@ function courseCard(year: string, sem: string, course: Course): OgCardProps {
 	};
 }
 
-function teacherCard(teacher: WithdrawalStat): OgCardProps {
+function teacherCard(teacher: TeacherSummary): OgCardProps {
 	return {
 		eyebrow: '教師',
 		title: teacher.name,
-		subtitle: `${teacher.course?.length || 0} 堂課程`,
+		subtitle: `${teacher.courseCount} 堂課程`,
 		details: [
 			{ title: '退選率', value: teacher.rate_percent ? `${Number(teacher.rate_percent)}%` : '' },
 			{ title: '退選', value: teacher.withdraw ? `${teacher.withdraw} 人` : '' },

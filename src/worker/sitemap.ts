@@ -1,6 +1,7 @@
-import type { Course, DepartmentGroup, WithdrawalResponse, YearSemData } from '../types/course';
+import type { Course, DepartmentGroup, YearSemData } from '../types/course';
 import { isCourseHidden, isTeacherHidden } from '../lib/contentVisibility';
 import { WORKER_SITEMAP_CACHE_CONTROL, withEdgeCache, type WaitUntilContext } from './cache';
+import { fetchTeacherSummaries } from './teachers';
 
 const DEFAULT_API_BASE = 'https://gnehs.github.io/ntut-course-crawler-node';
 const COURSE_DEPARTMENTS = ['main', '進修部', '研究所(日間部、進修部、週末碩士班)'];
@@ -100,8 +101,7 @@ export async function generateSitemapXml(
 	}
 
 	if (route.type === 'teachers') {
-		const withdrawal = await fetchJson<WithdrawalResponse>('/analytics/withdrawal.json');
-		const urls = (withdrawal.data || [])
+		const urls = (await fetchTeacherSummaries(fetchJson))
 			.filter((teacher) => Boolean(teacher.name) && !isTeacherHidden(teacher.name))
 			.map((teacher) => absoluteUrl(config, `/teacher/${encodeURIComponent(teacher.name)}`));
 		return renderUrlSet(urls);

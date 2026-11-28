@@ -119,6 +119,16 @@ export type WithdrawalStat = {
 	course?: TeacherWithdrawalCourse[];
 };
 
+/** One teacher in `analytics/withdrawal-summary.json`, the slim form of `WithdrawalStat`. */
+export type TeacherSummary = {
+	name: string;
+	withdraw: number;
+	people: number;
+	rate_percent: string;
+	courseCount: number;
+	courseNames: string[];
+};
+
 export type TeacherWithdrawalCourse = {
 	id: string;
 	year: string;
